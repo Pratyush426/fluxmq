@@ -1,0 +1,17 @@
+[
+  {
+    "name": "myslf",
+    "num_partitions": 3,
+    "replication_factor": 1
+  },
+  {
+    "name": "orders",
+    "num_partitions": 3,
+    "replication_factor": 1
+  },
+  {
+    "name": "user-clicks",
+    "num_partitions": 3,
+    "replication_factor": 1
+  }
+]

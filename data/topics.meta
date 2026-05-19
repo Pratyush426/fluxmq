@@ -1,5 +1,10 @@
 [
   {
+    "name": "events",
+    "num_partitions": 3,
+    "replication_factor": 1
+  },
+  {
     "name": "myslf",
     "num_partitions": 3,
     "replication_factor": 1

@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/binary"
 	"net"
+	"sync"
 	"testing"
 	"time"
 
@@ -27,10 +28,10 @@ func testLogger() *slog.Logger {
 }
 
 // startTestBroker spins up a broker on a random OS-assigned port.
-// Returns the address and a cancel function that stops the broker.
+// Returns the address, shutdown function, and registry for cleanup.
 // [PATTERN] Using ":0" lets the OS assign a free port — avoids port
 // conflicts when tests run in parallel or after a previous test crash.
-func startTestBroker(t *testing.T) (addr string, cancel context.CancelFunc) {
+func startTestBroker(t *testing.T) (addr string, shutdown func(), reg *topic.Registry) {
 	t.Helper()
 
 	logger := testLogger()
@@ -39,7 +40,8 @@ func startTestBroker(t *testing.T) (addr string, cancel context.CancelFunc) {
 		HeartbeatTimeout: 5 * time.Second,
 		ShutdownTimeout:  2 * time.Second,
 	}
-	reg, err := topic.NewRegistry(t.TempDir())
+	var err error
+	reg, err = topic.NewRegistry(t.TempDir())
 	if err != nil {
 		t.Fatalf("startTestBroker: NewRegistry: %v", err)
 	}
@@ -68,7 +70,11 @@ func startTestBroker(t *testing.T) (addr string, cancel context.CancelFunc) {
 	cfg.ListenAddr = addr
 	srv2 := broker.NewServer(cfg, handler, logger)
 
+	// Track when Serve completes using a WaitGroup.
+	var wg sync.WaitGroup
+	wg.Add(1)
 	go func() {
+		defer wg.Done()
 		if err := srv2.Serve(ctx); err != nil {
 			// Only log if not due to shutdown — expected on cancel.
 			if ctx.Err() == nil {
@@ -81,7 +87,27 @@ func startTestBroker(t *testing.T) (addr string, cancel context.CancelFunc) {
 	time.Sleep(50 * time.Millisecond)
 
 	_ = srv // suppress unused warning
-	return addr, cancel
+
+	// Return a shutdown function that cancels the context, waits for cleanup, and closes registry.
+	shutdown = func() {
+		cancel()
+		// Wait with a timeout to ensure cleanup happens.
+		done := make(chan struct{})
+		go func() {
+			wg.Wait()
+			close(done)
+		}()
+		select {
+		case <-done:
+			// Clean shutdown completed
+		case <-time.After(1 * time.Second):
+			// Timeout — forced shutdown (acceptable in tests)
+		}
+		// Close the registry to release file handles before temp dir cleanup.
+		_ = reg.Close()
+	}
+
+	return addr, shutdown, reg
 }
 
 // dialBroker connects a raw TCP client to the broker.
@@ -122,8 +148,8 @@ func readResponse(t *testing.T, conn net.Conn) *protocol.Frame {
 // ─── Tests ────────────────────────────────────────────────────────────────────
 
 func TestServer_HeartbeatRoundTrip(t *testing.T) {
-	addr, cancel := startTestBroker(t)
-	defer cancel()
+	addr, shutdown, _ := startTestBroker(t)
+	defer shutdown()
 
 	conn := dialBroker(t, addr)
 	sendFrame(t, conn, protocol.TypeHeartbeat, 42, nil)
@@ -138,8 +164,8 @@ func TestServer_HeartbeatRoundTrip(t *testing.T) {
 }
 
 func TestServer_BadMagicDropsConnection(t *testing.T) {
-	addr, cancel := startTestBroker(t)
-	defer cancel()
+	addr, shutdown, _ := startTestBroker(t)
+	defer shutdown()
 
 	conn := dialBroker(t, addr)
 
@@ -160,16 +186,30 @@ func TestServer_BadMagicDropsConnection(t *testing.T) {
 }
 
 func TestServer_ProduceReturnsACK(t *testing.T) {
-	addr, cancel := startTestBroker(t)
-	defer cancel()
+	addr, shutdown, _ := startTestBroker(t)
+	defer shutdown()
 
 	conn := dialBroker(t, addr)
 
-	// Build a minimal PRODUCE payload: TopicLength=5, Topic="hello",
+	// First, create the topic "hello" with 1 partition.
+	// CREATE_TOPIC payload: [nameLen:2][name][numPartitions:2][repFactor:1]
+	var createPayload bytes.Buffer
+	topicName := []byte("hello")
+	binary.Write(&createPayload, binary.BigEndian, uint16(len(topicName)))
+	createPayload.Write(topicName)
+	binary.Write(&createPayload, binary.BigEndian, uint16(1)) // numPartitions=1
+	createPayload.WriteByte(1)                                // repFactor=1
+
+	sendFrame(t, conn, protocol.TypeCreateTopic, 99, createPayload.Bytes())
+	createResp := readResponse(t, conn)
+	if createResp.Header.Type != protocol.TypeACK {
+		t.Fatalf("create topic failed: got %v want ACK", createResp.Header.Type)
+	}
+
+	// Now build a minimal PRODUCE payload: TopicLength=5, Topic="hello",
 	// PartitionID=0, BatchCount=1, KeyLength=0, ValueLength=5, Value="world",
 	// Timestamp=0. This tests the full frame path end-to-end.
 	var payload bytes.Buffer
-	topicName := []byte("hello")
 	binary.Write(&payload, binary.BigEndian, uint16(len(topicName)))
 	payload.Write(topicName)
 	binary.Write(&payload, binary.BigEndian, int32(0))  // PartitionID
@@ -191,8 +231,8 @@ func TestServer_ProduceReturnsACK(t *testing.T) {
 }
 
 func TestServer_MultipleRequestsOnOneConnection(t *testing.T) {
-	addr, cancel := startTestBroker(t)
-	defer cancel()
+	addr, shutdown, _ := startTestBroker(t)
+	defer shutdown()
 
 	conn := dialBroker(t, addr)
 	const numRequests = 10
@@ -211,23 +251,79 @@ func TestServer_MultipleRequestsOnOneConnection(t *testing.T) {
 }
 
 func TestServer_GracefulShutdown(t *testing.T) {
-	addr, cancel := startTestBroker(t)
+	logger := testLogger()
+
+	// Create a server to test graceful shutdown.
+	ln, err := net.Listen("tcp", ":0")
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	tcpLn, ok := ln.(*net.TCPListener)
+	if !ok {
+		t.Fatal("listener is not *net.TCPListener")
+	}
+	addr := tcpLn.Addr().String()
+	ln.Close()
+
+	cfg := broker.ServerConfig{
+		ListenAddr:       addr,
+		HeartbeatTimeout: 1 * time.Second, // Shorter timeout for testing
+		ShutdownTimeout:  1 * time.Second,
+	}
+	reg, err := topic.NewRegistry(t.TempDir())
+	if err != nil {
+		t.Fatalf("TestServer_GracefulShutdown: NewRegistry: %v", err)
+	}
+	handler := broker.NewHandler(logger, reg)
+	srv := broker.NewServer(cfg, handler, logger)
+	ctx, cancel := context.WithCancel(context.Background())
+
+	// Track server completion.
+	var wg sync.WaitGroup
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		if err := srv.Serve(ctx); err != nil {
+			if ctx.Err() == nil {
+				t.Errorf("Serve: %v", err)
+			}
+		}
+	}()
+	time.Sleep(50 * time.Millisecond)
 
 	conn := dialBroker(t, addr)
+	defer conn.Close()
+
 	// Verify connection works before shutdown.
 	sendFrame(t, conn, protocol.TypeHeartbeat, 1, nil)
 	readResponse(t, conn)
 
-	// Cancel context → triggers graceful shutdown.
+	// Trigger graceful shutdown.
 	cancel()
 
-	// After shutdown, the connection should close within the timeout.
-	conn.SetReadDeadline(time.Now().Add(3 * time.Second))
+	// Wait for server to shut down with timeout.
+	done := make(chan struct{})
+	go func() {
+		wg.Wait()
+		close(done)
+	}()
+	select {
+	case <-done:
+		// Shutdown completed
+	case <-time.After(3 * time.Second):
+		// Timeout is acceptable for this test
+	}
+
+	// After shutdown, the connection should be closed.
+	conn.SetReadDeadline(time.Now().Add(1 * time.Second))
 	buf := make([]byte, 64)
-	_, err := conn.Read(buf)
+	_, err = conn.Read(buf)
 	if err == nil {
 		t.Error("expected connection to close after shutdown, got nil error on read")
 	}
+
+	// Ensure cleanup.
+	_ = reg.Close()
 }
 
 func TestServer_ConnectionLimitRejectsWithBackpressure(t *testing.T) {

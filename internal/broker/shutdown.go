@@ -1,9 +1,9 @@
 // Package broker — graceful shutdown orchestration.
 // Shutdown catches OS signals and coordinates a clean broker stop:
-//   1. Stop accepting new connections
-//   2. Signal all connection goroutines via context cancellation
-//   3. Wait for in-flight connections to drain (with timeout)
-//   4. (Phase 2+) Flush partition logs to disk
+//  1. Stop accepting new connections
+//  2. Signal all connection goroutines via context cancellation
+//  3. Wait for in-flight connections to drain (with timeout)
+//  4. (Phase 2+) Flush partition logs to disk
 package broker
 
 import (

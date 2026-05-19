@@ -13,7 +13,7 @@ import (
 
 const (
 	defaultMaxSegmentBytes = 1 * 1024 * 1024 * 1024 // 1 GiB
-	defaultIndexEveryBytes = 4096                    // sparse index every 4 KiB
+	defaultIndexEveryBytes = 4096                   // sparse index every 4 KiB
 )
 
 // Log manages an ordered list of segments for one partition.
@@ -21,11 +21,11 @@ const (
 // Reads binary-search the segment list, then linear-scan within the segment.
 type Log struct {
 	mu       sync.RWMutex
-	dir      string      // directory containing all segment files
-	segments []*Segment  // ordered by baseOffset, ascending
-	active   *Segment    // segments[len-1] — the writable tail
-	maxBytes int64       // roll segment when it exceeds this
-	idxEvery int64       // sparse index interval in bytes
+	dir      string     // directory containing all segment files
+	segments []*Segment // ordered by baseOffset, ascending
+	active   *Segment   // segments[len-1] — the writable tail
+	maxBytes int64      // roll segment when it exceeds this
+	idxEvery int64      // sparse index interval in bytes
 }
 
 // OpenLog opens or creates the partition log in dir.

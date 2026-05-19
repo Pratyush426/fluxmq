@@ -28,7 +28,7 @@ type Record struct {
 // Total overhead per record: 28 bytes + key + value.
 
 const recordHeaderSize = 8 + 8 + 4 // offset + timestamp + keyLen
-const recordFooterSize = 4 + 4      // valueLen + crc32
+const recordFooterSize = 4 + 4     // valueLen + crc32
 
 // Segment is a single .log file with its companion .index file.
 // All writes are appends; reads seek to arbitrary positions via the index.

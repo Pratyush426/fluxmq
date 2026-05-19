@@ -75,9 +75,9 @@ func (c *ServerConfig) setDefaults() {
 // Server is the TCP listener and connection manager.
 // It owns the accept loop and tracks all active connections for shutdown.
 type Server struct {
-	cfg      ServerConfig
-	handler  *Handler  // routes decoded frames to business logic
-	logger   *slog.Logger
+	cfg     ServerConfig
+	handler *Handler // routes decoded frames to business logic
+	logger  *slog.Logger
 
 	// semaphore enforces MaxConnections. We use a buffered channel of empty
 	// structs — the cheapest possible token. Acquiring = send, releasing = recv.

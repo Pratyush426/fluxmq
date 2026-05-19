@@ -136,16 +136,16 @@ func (t MessageType) String() string {
 type ErrorCode byte
 
 const (
-	ErrUnknownTopic       ErrorCode = 0x01 // topic does not exist
-	ErrPartitionNotFound  ErrorCode = 0x02 // partition ID out of range
-	ErrInvalidOffset      ErrorCode = 0x03 // offset before start or after end
-	ErrMessageTooLarge    ErrorCode = 0x04 // single message exceeds MaxMessageBytes
-	ErrTopicExists        ErrorCode = 0x05 // CreateTopic called on existing topic
-	ErrNotLeader          ErrorCode = 0x06 // this broker is not the partition leader
-	ErrBackpressure       ErrorCode = 0x07 // broker write queue full
-	ErrInvalidFrame       ErrorCode = 0x08 // magic/version/CRC mismatch
-	ErrAuthFailed         ErrorCode = 0x09 // authentication failure
-	ErrInternal           ErrorCode = 0x0A // unexpected broker error
+	ErrUnknownTopic      ErrorCode = 0x01 // topic does not exist
+	ErrPartitionNotFound ErrorCode = 0x02 // partition ID out of range
+	ErrInvalidOffset     ErrorCode = 0x03 // offset before start or after end
+	ErrMessageTooLarge   ErrorCode = 0x04 // single message exceeds MaxMessageBytes
+	ErrTopicExists       ErrorCode = 0x05 // CreateTopic called on existing topic
+	ErrNotLeader         ErrorCode = 0x06 // this broker is not the partition leader
+	ErrBackpressure      ErrorCode = 0x07 // broker write queue full
+	ErrInvalidFrame      ErrorCode = 0x08 // magic/version/CRC mismatch
+	ErrAuthFailed        ErrorCode = 0x09 // authentication failure
+	ErrInternal          ErrorCode = 0x0A // unexpected broker error
 )
 
 // IsRetryable reports whether the client should retry after receiving this code.

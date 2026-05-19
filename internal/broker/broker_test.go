@@ -13,6 +13,7 @@ import (
 
 	"github.com/fluxmq/fluxmq/internal/broker"
 	"github.com/fluxmq/fluxmq/internal/protocol"
+	"github.com/fluxmq/fluxmq/internal/topic"
 	"log/slog"
 	"os"
 )
@@ -38,7 +39,11 @@ func startTestBroker(t *testing.T) (addr string, cancel context.CancelFunc) {
 		HeartbeatTimeout: 5 * time.Second,
 		ShutdownTimeout:  2 * time.Second,
 	}
-	handler := broker.NewHandler(logger)
+	reg, err := topic.NewRegistry(t.TempDir())
+	if err != nil {
+		t.Fatalf("startTestBroker: NewRegistry: %v", err)
+	}
+	handler := broker.NewHandler(logger, reg)
 	srv := broker.NewServer(cfg, handler, logger)
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -246,7 +251,11 @@ func TestServer_ConnectionLimitRejectsWithBackpressure(t *testing.T) {
 		HeartbeatTimeout: 5 * time.Second,
 		ShutdownTimeout:  1 * time.Second,
 	}
-	handler := broker.NewHandler(logger)
+	reg, err := topic.NewRegistry(t.TempDir())
+	if err != nil {
+		t.Fatalf("TestServer_ConnectionLimitRejectsWithBackpressure: NewRegistry: %v", err)
+	}
+	handler := broker.NewHandler(logger, reg)
 	srv := broker.NewServer(cfg, handler, logger)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()

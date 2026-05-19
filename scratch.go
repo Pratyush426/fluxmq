@@ -15,7 +15,7 @@ func main() {
 		panic(err)
 	}
 	fmt.Printf("Appended at offset: %d\n", off)
-	
+
 	recs, err := l.ReadBatch(0, 10)
 	if err != nil {
 		panic(err)

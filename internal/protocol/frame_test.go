@@ -2,10 +2,10 @@
 // Coverage targets: 100% on frame.go, >90% on validation.go.
 //
 // Test philosophy used here:
-// - Table-driven tests for encode/decode round-trips (exhaustive, readable)
-// - Explicit error-path tests for every validation branch (a production broker
-//   that panics on bad input is worse than one that serves wrong data)
-// - No external dependencies — stdlib only
+//   - Table-driven tests for encode/decode round-trips (exhaustive, readable)
+//   - Explicit error-path tests for every validation branch (a production broker
+//     that panics on bad input is worse than one that serves wrong data)
+//   - No external dependencies — stdlib only
 package protocol
 
 import (
@@ -413,12 +413,12 @@ func TestValidateTopicName(t *testing.T) {
 		}
 	}
 	invalid := []string{
-		"",                          // empty
-		strings.Repeat("a", 256),    // too long
-		"topic with spaces",         // illegal character
-		"topic/with/slashes",        // path traversal attempt
-		"../../etc/passwd",          // obvious path traversal
-		"topic\x00null",             // null byte
+		"",                       // empty
+		strings.Repeat("a", 256), // too long
+		"topic with spaces",      // illegal character
+		"topic/with/slashes",     // path traversal attempt
+		"../../etc/passwd",       // obvious path traversal
+		"topic\x00null",          // null byte
 	}
 	for _, name := range invalid {
 		if err := ValidateTopicName(name); err == nil {

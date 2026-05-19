@@ -2,12 +2,13 @@
 // FluxMQ wire protocol (FMBWP v1). See docs/PROTOCOL.md for the full spec.
 //
 // Frame layout (16-byte header):
-//   [0:2]  Magic       0x46 0x4D
-//   [2]    Version     0x01
-//   [3]    MessageType (see types.go)
-//   [4:8]  CorrelationID  uint32 BE
-//   [8:12] PayloadLength  uint32 BE
-//   [12:16] HeaderChecksum CRC32 of [0:12]
+//
+//	[0:2]  Magic       0x46 0x4D
+//	[2]    Version     0x01
+//	[3]    MessageType (see types.go)
+//	[4:8]  CorrelationID  uint32 BE
+//	[8:12] PayloadLength  uint32 BE
+//	[12:16] HeaderChecksum CRC32 of [0:12]
 package protocol
 
 import (
@@ -102,14 +103,16 @@ func EncodeFrame(h Header, payload []byte) []byte {
 //  6. io.ReadFull for exactly PayloadLength bytes.
 //
 // [JUNIOR TRAP] Using r.Read() instead of io.ReadFull():
-//   r.Read(buf) may return fewer bytes than requested — TCP delivers data in
-//   segments. io.ReadFull loops until len(buf) bytes are read or an error
-//   occurs. For binary framing, io.ReadFull is NOT optional.
+//
+//	r.Read(buf) may return fewer bytes than requested — TCP delivers data in
+//	segments. io.ReadFull loops until len(buf) bytes are read or an error
+//	occurs. For binary framing, io.ReadFull is NOT optional.
 //
 // [JUNIOR TRAP] Reading header and payload in one shot (e.g., 4096-byte buffer):
-//   You cannot know the payload length until you have decoded the header.
-//   Reading more bytes than the header "consumes" bytes from the next frame.
-//   Always read header first, decode PayloadLength, then read payload.
+//
+//	You cannot know the payload length until you have decoded the header.
+//	Reading more bytes than the header "consumes" bytes from the next frame.
+//	Always read header first, decode PayloadLength, then read payload.
 func ReadFrame(r io.Reader) (*Frame, error) {
 	// ── Step 1: Read exactly 16 header bytes ────────────────────────────────
 	var headerBuf [HeaderSize]byte

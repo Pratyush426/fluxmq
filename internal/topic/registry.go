@@ -33,10 +33,10 @@ type Topic struct {
 // Registry holds all topics in memory and persists them to disk.
 // Operations: CreateTopic, DeleteTopic, GetTopic, ListTopics.
 type Registry struct {
-	mu      sync.RWMutex
-	topics  map[string]*Topic // topic name → Topic
-	dataDir string            // root data directory
-	metaPath string           // path to topics.meta JSON file
+	mu       sync.RWMutex
+	topics   map[string]*Topic // topic name → Topic
+	dataDir  string            // root data directory
+	metaPath string            // path to topics.meta JSON file
 }
 
 // NewRegistry creates a Registry. dataDir is the broker's data root.

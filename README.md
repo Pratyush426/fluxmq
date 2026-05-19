@@ -1,3 +1,4 @@
+[![FluxMQ CI](https://github.com/Pratyush426/fluxmq/actions/workflows/ci.yml/badge.svg)](https://github.com/Pratyush426/fluxmq/actions/workflows/ci.yml)
 # FluxMQ
 
 > A custom-built binary message broker written in Go to deeply understand the internals of distributed systems, operating systems, and network protocols.
